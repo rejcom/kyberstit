@@ -37,7 +37,7 @@ $('#card').onchange=()=>{const u=new URL(location.href);u.searchParams.set('q',$
 $('#level').onchange=()=>{save('level',$('#level').value);showPractice();};
 $('#reset-practice').onclick=()=>{practice={score:5,answers:{}};save('practice',practice);showPractice();};
 function practiceScore(){$('#practice-score').textContent='Trénink: '+practice.score+' bodů · '+Object.keys(practice.answers).length+'/80';}
-function taskHeading(q){$('#topic').textContent=categories[q.cat];$('#mission-number').textContent='MISE '+String(q.id).padStart(2,'0')+' / 40';$('#mission-title').textContent=q.title;$('#objective').textContent=q.objective;renderSimulation($('#simulation'),q);$('#feedback').replaceChildren();}
+function taskHeading(q){$('.mission').dataset.category=String(q.cat);$('#topic').textContent=categories[q.cat];$('#mission-number').textContent='MISE '+String(q.id).padStart(2,'0')+' / 40';$('#mission-title').textContent=q.title;$('#objective').textContent=q.objective;renderSimulation($('#simulation'),q);$('#feedback').replaceChildren();}
 function renderAnswers(options,onAnswer){$('#answers').replaceChildren();options.forEach((text,i)=>{const b=el('button',undefined,'answer');b.append(el('span',String.fromCharCode(65+i),'answer-letter'),el('span',text));b.onclick=()=>onAnswer(i,b);$('#answers').append(b);});}
 function feedback(correct,answer,why,live=false){const f=$('#feedback');f.replaceChildren(el('strong',correct?'Bezpečné rozhodnutí · +2 body':'Zkus si zapamatovat bezpečný postup · −1 bod'),el('p','Správná odpověď: '+answer),el('p',why),el('p',live?'Body se přičetly do společné hry. Skóre neklesá pod nulu.':'Body jsou pouze v tomto tréninku. Každá otázka se započítá jednou; skóre neklesá pod nulu.','muted'));f.focus({preventScroll:true});}
 function showPractice(){
@@ -68,6 +68,7 @@ function renderDashboard(room){
 $('#create-room').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('#create-button').disabled=true;try{const room=await api('rooms','POST',{groups:Number($('#groups').value),rounds:Number($('#rounds').value),level:Number($('#room-level').value)});const saved={id:room.id,key:room.host};rooms=[saved,...rooms].slice(0,10);save('rooms',rooms);activeRoom=saved;teacherSignature='';renderRoomTabs();renderDashboard(room);$('#server-info').textContent='Hra založena. Předej každé skupině její soukromý odkaz nebo QR kód. Tento panel učitele si nech otevřený.';}catch(e){notify(e.message);}finally{busy=false;$('#create-button').disabled=!apiAvailable;}};
 async function refreshPlayer(){if(!player||document.hidden||busy)return;try{const room=await api('rooms/'+player.id+'/state','GET',undefined,player.key);roomState=room;renderPlayer(room);}catch(e){notify(e.message);}}
 function renderPlayer(room){
+ document.body.classList.add('in-room');
  const signature=JSON.stringify(room);if(signature===playerSignature)return;playerSignature=signature;
  const g=room.group;$('#live-panel').hidden=false;$('#practice-score').hidden=true;$('#reset-practice').hidden=true;for(const id of ['level','category','card'])$('#'+id).disabled=true;
  const box=$('#live-panel');box.replaceChildren();const row=el('div',undefined,'form-row');row.append(el('strong','Skupina '+g.id+' · '+g.score+' bodů'),el('span','Tah '+g.turn+'/'+room.rounds+' · pole '+(g.position+1)));box.append(row);
@@ -76,7 +77,7 @@ function renderPlayer(room){
  if(room.closed||g.turn>=room.rounds)box.append(el('h2','Hotovo! Výsledek: '+g.score+' bodů.'));
  else if(!g.pending){const roll=el('button','Hodit kostkou a zahájit tah','primary');roll.onclick=async()=>{if(busy)return;busy=true;roll.disabled=true;try{roomState=await api('rooms/'+player.id+'/roll','POST',{expectedTurn:g.turn},player.key);renderPlayer(roomState);}catch(e){notify(e.message);}finally{busy=false;if(roll.isConnected)roll.disabled=false;}};box.append(roll);}
  else box.append(el('p','Padlo '+g.pending.event.dice+'. Vyřešte přidělenou misi níže. Body započítá server.'));
- const leave=el('button','Opustit společnou hru','quiet');leave.onclick=()=>{if(!confirm('Opustit společnou hru? Pro návrat použij odkaz od učitele.'))return;player=null;roomState=null;save('player',null);$('#live-panel').hidden=true;for(const id of ['level','category','card'])$('#'+id).disabled=false;$('#practice-score').hidden=false;$('#reset-practice').hidden=false;showPractice();};box.append(leave);
+ const leave=el('button','Opustit společnou hru','quiet');leave.onclick=()=>{if(!confirm('Opustit společnou hru? Pro návrat použij odkaz od učitele.'))return;player=null;roomState=null;document.body.classList.remove('in-room');save('player',null);$('#live-panel').hidden=true;for(const id of ['level','category','card'])$('#'+id).disabled=false;$('#practice-score').hidden=false;$('#reset-practice').hidden=false;showPractice();};box.append(leave);
  const pending=g.pending;
  if(pending){
    if(renderedTask===pending.nonce)return;renderedTask=pending.nonce;const q=questions.find(q=>q.id===pending.q);$('#category').value='all';populateCards();$('#card').value=String(q.id);$('#level').value=String(room.level);taskHeading(q);$('#question').textContent=pending.question;
